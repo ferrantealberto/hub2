@@ -1,1057 +1,996 @@
 /**
- * WAsender QR Advanced - Frontend JavaScript
- * Versione: 1.1.0 - Script completo per plugin wasender-qr-advanced
- * Integrato con dashboard unificata e GeneratoreQR
+ * WAsender QR Advanced - Plugin JavaScript
+ * Versione: 1.1.0 - Script per funzionalità QR Advanced
+ * Compatibile con integrazione dashboard unificata
  */
 
 (function($) {
     'use strict';
 
     // ===============================
-    // CONFIGURAZIONE E VARIABILI
+    // VARIABILI GLOBALI
     // ===============================
     
-    const QrAdvanced = {
-        // Stato dell'applicazione
-        state: {
-            currentQr: null,
-            savedQrs: [],
-            templates: [],
-            isLoading: false,
-            currentPage: 1,
-            itemsPerPage: 6
-        },
-        
-        // Configurazione
-        config: {
-            maxQrSize: 1024,
-            minQrSize: 128,
-            defaultColors: {
-                foreground: '#000000',
-                background: '#FFFFFF'
-            },
-            animationDuration: 300
-        },
-        
-        // Elementi DOM cachati
-        elements: {},
-        
-        // Inizializzazione
-        init: function() {
-            console.log('🚀 Inizializzazione WAsender QR Advanced...');
-            
-            this.cacheElements();
-            this.bindEvents();
-            this.loadInitialData();
-            this.checkMainQrIntegration();
-            this.initColorPickers();
-            this.initRangeSliders();
-            
-            console.log('✅ QR Advanced inizializzato correttamente');
-        },
-        
-        // Cache elementi DOM
-        cacheElements: function() {
-            this.elements = {
-                // Containers principali
-                container: $('#qr-advanced-tab-content'),
-                
-                // Status indicator
-                statusLight: $('#qr-status-light'),
-                statusText: $('#qr-status-text'),
-                
-                // Shortlink section
-                shareableLink: $('#shareable-link'),
-                copyShareableBtn: $('#copy-shareable-link'),
-                createShortlinkBtn: $('#create-custom-shortlink'),
-                shortlinkStats: $('#shortlink-stats'),
-                
-                // Template section
-                templateSelector: $('#message-template-selector'),
-                dynamicFields: $('#dynamic-fields-container'),
-                templateActions: $('.template-actions'),
-                composeBtn: $('#compose-message-btn'),
-                previewBtn: $('#preview-template-btn'),
-                templatePreview: $('#template-preview'),
-                manageTemplatesBtn: $('#manage-templates-btn'),
-                
-                // Customization section
-                qrPreview: $('#advanced-qr-preview'),
-                qrColor: $('#qr-color'),
-                qrBgColor: $('#qr-bg-color'),
-                qrSize: $('#qr-size'),
-                qrMargin: $('#qr-margin'),
-                applyBtn: $('#apply-customizations-btn'),
-                exportPngBtn: $('#export-qr-png-btn'),
-                exportSvgBtn: $('#export-qr-svg-btn'),
-                resetBtn: $('#reset-customizations-btn'),
-                
-                // Management section
-                saveQrName: $('#save-qr-name'),
-                saveQrBtn: $('#save-qr-btn'),
-                savedQrsList: $('#saved-qrs-list'),
-                qrSearch: $('#qr-search'),
-                qrFilter: $('#qr-filter'),
-                
-                // Analytics
-                totalQrGenerated: $('#total-qr-generated'),
-                totalClicks: $('#total-clicks'),
-                clicksToday: $('#clicks-today'),
-                shortlinksActive: $('#shortlinks-active'),
-                refreshAnalyticsBtn: $('#refresh-analytics-btn'),
-                
-                // Modal elements
-                templateModal: $('#template-management-modal')
-            };
-        },
-        
-        // Bind eventi
-        bindEvents: function() {
-            const self = this;
-            
-            // Shortlink events
-            this.elements.copyShareableBtn.on('click', () => this.copyShareableLink());
-            this.elements.createShortlinkBtn.on('click', () => this.createCustomShortlink());
-            
-            // Template events
-            this.elements.templateSelector.on('change', (e) => this.handleTemplateChange(e));
-            this.elements.composeBtn.on('click', () => this.applyTemplate());
-            this.elements.previewBtn.on('click', () => this.previewTemplate());
-            this.elements.manageTemplatesBtn.on('click', () => this.openTemplateModal());
-            
-            // Customization events
-            this.elements.qrColor.on('change', (e) => this.updateColorDisplay(e.target));
-            this.elements.qrBgColor.on('change', (e) => this.updateColorDisplay(e.target));
-            this.elements.qrSize.on('input', (e) => this.updateSizeDisplay(e.target));
-            if (this.elements.qrMargin.length) {
-                this.elements.qrMargin.on('input', (e) => this.updateMarginDisplay(e.target));
-            }
-            this.elements.applyBtn.on('click', () => this.applyCustomizations());
-            this.elements.exportPngBtn.on('click', () => this.exportQrAsPng());
-            this.elements.exportSvgBtn.on('click', () => this.exportQrAsSvg());
-            this.elements.resetBtn.on('click', () => this.resetCustomizations());
-            
-            // Management events
-            this.elements.saveQrBtn.on('click', () => this.saveCurrentQr());
-            this.elements.qrSearch.on('input', () => this.filterSavedQrs());
-            this.elements.qrFilter.on('change', () => this.filterSavedQrs());
-            
-            // Dynamic events for saved QRs
-            $(document).on('click', '.load-qr-btn', (e) => this.loadSavedQr(e));
-            $(document).on('click', '.delete-qr-btn', (e) => this.deleteSavedQr(e));
-            $(document).on('click', '.copy-qr-link-btn', (e) => this.copySavedQrLink(e));
-            
-            // Analytics events
-            this.elements.refreshAnalyticsBtn.on('click', () => this.loadAnalytics());
-            
-            // Modal events
-            $('.modal-close').on('click', () => this.closeModals());
-            $(document).on('keydown', (e) => {
-                if (e.key === 'Escape') this.closeModals();
-            });
-            
-            // Integrazione con generatore principale
-            $(document).on('qrGenerated', (event, qrData) => this.handleMainQrGenerated(qrData));
-            $(document).on('wasenderQrUpdated', (event, qrData) => this.handleMainQrGenerated(qrData));
-            
-            // Window events
-            $(window).on('resize', () => this.handleResize());
-        },
-        
-        // ===============================
-        // CARICAMENTO DATI INIZIALI
-        // ===============================
-        
-        loadInitialData: function() {
-            this.loadSavedQrs();
-            this.loadMessageTemplates();
-            this.loadAnalytics();
-        },
-        
-        loadSavedQrs: function() {
-            this.setLoading(this.elements.savedQrsList, true, 'Caricamento QR Code salvati...');
-            
-            this.ajaxRequest('wasender_qr_advanced_get_saved_qrs', {}, (response) => {
-                if (response.success) {
-                    this.state.savedQrs = response.data || [];
-                    this.renderSavedQrs();
-                } else {
-                    this.showError('Errore nel caricamento dei QR Code: ' + response.data);
-                }
-            });
-        },
-        
-        loadMessageTemplates: function() {
-            // Carica template predefiniti + custom
-            const defaultTemplates = [
-                {
-                    id: 'welcome',
-                    template_name: '👋 Benvenuto',
-                    template_fields: JSON.stringify([
-                        {name: 'nome_azienda', label: 'Nome Azienda', placeholder: 'La Tua Azienda'},
-                        {name: 'settore', label: 'Settore', placeholder: 'es: Ristorante, Negozio...'}
-                    ]),
-                    template_message: 'Ciao! Benvenuto da {nome_azienda}! 👋\\n\\nSiamo un {settore} e saremo felici di aiutarti.\\n\\nScrivici per ricevere maggiori informazioni!'
-                },
-                {
-                    id: 'support',
-                    template_name: '🆘 Supporto',
-                    template_fields: JSON.stringify([
-                        {name: 'nome_supporto', label: 'Nome Operatore', placeholder: 'Marco'},
-                        {name: 'orario_supporto', label: 'Orario Supporto', placeholder: '9-18'}
-                    ]),
-                    template_message: 'Ciao! Sono {nome_supporto} del supporto clienti 🆘\\n\\nSono disponibile dalle {orario_supporto} per aiutarti con qualsiasi domanda.\\n\\nCome posso assisterti oggi?'
-                },
-                {
-                    id: 'promo',
-                    template_name: '🎉 Promozione',
-                    template_fields: JSON.stringify([
-                        {name: 'offerta', label: 'Dettagli Offerta', placeholder: 'Sconto 20%'},
-                        {name: 'scadenza', label: 'Scadenza', placeholder: '31/12/2024'}
-                    ]),
-                    template_message: '🎉 OFFERTA SPECIALE! 🎉\\n\\n{offerta}\\n\\nValida fino al {scadenza}\\n\\nNon perdere questa occasione! Contattaci subito per maggiori dettagli.'
-                },
-                {
-                    id: 'info',
-                    template_name: 'ℹ️ Informazioni',
-                    template_fields: JSON.stringify([
-                        {name: 'tipo_info', label: 'Tipo Informazione', placeholder: 'Orari, Prezzi, Servizi...'},
-                        {name: 'contatto_extra', label: 'Contatto Aggiuntivo', placeholder: 'email@esempio.com'}
-                    ]),
-                    template_message: 'ℹ️ Informazioni su {tipo_info}\\n\\nPer ricevere dettagli completi, scrivici qui o contattaci a:\\n{contatto_extra}\\n\\nSaremo felici di aiutarti!'
-                }
-            ];
-            
-            // Carica template custom via AJAX
-            this.ajaxRequest('wasender_qr_advanced_get_templates', {}, (response) => {
-                if (response.success) {
-                    const customTemplates = response.data || [];
-                    this.state.templates = [...defaultTemplates, ...customTemplates];
-                } else {
-                    this.state.templates = defaultTemplates;
-                }
-                this.renderTemplateSelector();
-            });
-        },
-        
-        loadAnalytics: function() {
-            this.ajaxRequest('wasender_qr_advanced_get_analytics', {}, (response) => {
-                if (response.success) {
-                    const data = response.data;
-                    this.updateAnalyticsDisplay(data);
-                }
-            });
-        },
-        
-        // ===============================
-        // INTEGRAZIONE CON GENERATORE PRINCIPALE
-        // ===============================
-        
-        checkMainQrIntegration: function() {
-            // Controlla se c'è già un QR generato
-            const mainQrUrl = $('#generated-url').val();
-            
-            if (mainQrUrl && !mainQrUrl.includes('Genera') && mainQrUrl.startsWith('http')) {
-                this.handleMainQrGenerated({url: mainQrUrl});
-            } else {
-                this.updateStatusIndicator('waiting', '⏳ In attesa di QR Code dal generatore principale...');
-            }
-            
-            // Polling periodico per controllare nuovi QR
-            setInterval(() => {
-                const currentUrl = $('#generated-url').val();
-                if (currentUrl && currentUrl !== this.elements.shareableLink.val() && currentUrl.startsWith('http')) {
-                    this.handleMainQrGenerated({url: currentUrl});
-                }
-            }, 2000);
-        },
-        
-        handleMainQrGenerated: function(qrData) {
-            if (qrData && qrData.url) {
-                this.elements.shareableLink.val(qrData.url);
-                this.updateStatusIndicator('active', '✅ QR Code disponibile dal generatore principale');
-                
-                // Applica personalizzazioni se già impostate
-                if (this.hasCustomizations()) {
-                    setTimeout(() => this.applyCustomizations(), 500);
-                }
-                
-                this.showToast('🎉 Nuovo QR Code ricevuto! Ora puoi personalizzarlo.', 'success');
-            }
-        },
-        
-        updateStatusIndicator: function(status, text) {
-            this.elements.statusLight.removeClass('active');
-            if (status === 'active') {
-                this.elements.statusLight.addClass('active');
-            }
-            this.elements.statusText.text(text);
-        },
-        
-        // ===============================
-        // GESTIONE SHORTLINKS
-        // ===============================
-        
-        copyShareableLink: function() {
-            const link = this.elements.shareableLink.val();
-            
-            if (!link || link.includes('Genera')) {
-                this.showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
-                return;
-            }
-            
-            this.copyToClipboard(link).then(() => {
-                this.showToast(wasenderQrAdvanced.strings.linkCopied, 'success');
-            }).catch(() => {
-                this.showToast('Errore nella copia del link', 'error');
-            });
-        },
-        
-        createCustomShortlink: function() {
-            const longUrl = this.elements.shareableLink.val();
-            
-            if (!longUrl || longUrl.includes('Genera')) {
-                this.showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
-                return;
-            }
-            
-            const customCode = prompt('Inserisci un codice personalizzato per il link breve (opzionale):');
-            if (customCode === null) return;
-            
-            this.setButtonLoading(this.elements.createShortlinkBtn, true);
-            
-            this.ajaxRequest('wasender_qr_advanced_generate_shortlink', {
-                long_url: longUrl,
-                custom_code: customCode.trim(),
-                title: 'QR Code WhatsApp'
-            }, (response) => {
-                if (response.success) {
-                    this.elements.shareableLink.val(response.data.short_url);
-                    this.showToast(wasenderQrAdvanced.strings.shortlinkGenerated, 'success');
-                } else {
-                    this.showToast('Errore: ' + response.data, 'error');
-                }
-            }, () => {
-                this.setButtonLoading(this.elements.createShortlinkBtn, false);
-            });
-        },
-        
-        // ===============================
-        // GESTIONE TEMPLATE
-        // ===============================
-        
-        renderTemplateSelector: function() {
-            let html = '<option value="">Seleziona un template...</option>';
-            
-            this.state.templates.forEach(template => {
-                html += `<option value="${template.id || template.template_name}">${this.escapeHtml(template.template_name)}</option>`;
-            });
-            
-            this.elements.templateSelector.html(html);
-        },
-        
-        handleTemplateChange: function(event) {
-            const selectedValue = $(event.target).val();
-            
-            if (!selectedValue) {
-                this.elements.dynamicFields.empty().hide();
-                this.elements.templateActions.hide();
-                return;
-            }
-            
-            const template = this.state.templates.find(t => (t.id || t.template_name) === selectedValue);
-            if (!template) return;
-            
-            this.renderDynamicFields(template);
-            this.elements.templateActions.show();
-        },
-        
-        renderDynamicFields: function(template) {
-            let fields = [];
-            
-            try {
-                fields = JSON.parse(template.template_fields || '[]');
-            } catch (error) {
-                console.warn('Errore parsing template fields:', error);
-                fields = [];
-            }
-            
-            let html = '';
-            fields.forEach(field => {
-                html += `
-                    <div class="field-group">
-                        <label class="control-label" for="template_${field.name}">
-                            ${this.escapeHtml(field.label)}
-                        </label>
-                        <input type="text" 
-                               id="template_${field.name}" 
-                               name="${field.name}"
-                               placeholder="${this.escapeHtml(field.placeholder || '')}"
-                               class="template-field">
-                    </div>
-                `;
-            });
-            
-            this.elements.dynamicFields.html(html).show();
-            this.elements.dynamicFields.data('template', template);
-        },
-        
-        applyTemplate: function() {
-            const template = this.elements.dynamicFields.data('template');
-            if (!template) {
-                this.showToast('Seleziona prima un template', 'error');
-                return;
-            }
-            
-            let message = template.template_message.replace(/\\n/g, '\\n');
-            
-            // Sostituisci placeholder
-            this.elements.dynamicFields.find('.template-field').each((i, field) => {
-                const $field = $(field);
-                const fieldName = $field.attr('name');
-                const fieldValue = $field.val() || $field.attr('placeholder');
-                const placeholder = '{' + fieldName + '}';
-                message = message.replace(new RegExp(this.escapeRegExp(placeholder), 'g'), fieldValue);
-            });
-            
-            // Applica al campo principale se esiste
-            const mainMessageField = $('#messageText');
-            if (mainMessageField.length) {
-                mainMessageField.val(message.replace(/\\n/g, '\\n'));
-                this.showToast(wasenderQrAdvanced.strings.templateApplied, 'success');
-                
-                // Trigger evento per rigenerare QR
-                mainMessageField.trigger('input').trigger('change');
-            } else {
-                // Mostra anteprima
-                this.showTemplatePreview(message);
-            }
-        },
-        
-        previewTemplate: function() {
-            const template = this.elements.dynamicFields.data('template');
-            if (!template) return;
-            
-            let message = template.template_message.replace(/\\n/g, '\\n');
-            
-            // Sostituisci placeholder con valori o placeholder text
-            this.elements.dynamicFields.find('.template-field').each((i, field) => {
-                const $field = $(field);
-                const fieldName = $field.attr('name');
-                const fieldValue = $field.val() || `[${$field.attr('placeholder')}]`;
-                const placeholder = '{' + fieldName + '}';
-                message = message.replace(new RegExp(this.escapeRegExp(placeholder), 'g'), fieldValue);
-            });
-            
-            this.showTemplatePreview(message);
-        },
-        
-        showTemplatePreview: function(message) {
-            const previewContent = $('#message-preview-content');
-            previewContent.text(message.replace(/\\n/g, '\\n'));
-            this.elements.templatePreview.show();
-        },
-        
-        openTemplateModal: function() {
-            this.elements.templateModal.show();
-        },
-        
-        closeModals: function() {
-            $('.wasender-modal').hide();
-        },
-        
-        // ===============================
-        // PERSONALIZZAZIONE QR
-        // ===============================
-        
-        initColorPickers: function() {
-            this.elements.qrColor.each((i, el) => this.updateColorDisplay(el));
-            this.elements.qrBgColor.each((i, el) => this.updateColorDisplay(el));
-        },
-        
-        initRangeSliders: function() {
-            this.elements.qrSize.each((i, el) => this.updateSizeDisplay(el));
-            if (this.elements.qrMargin.length) {
-                this.elements.qrMargin.each((i, el) => this.updateMarginDisplay(el));
-            }
-        },
-        
-        updateColorDisplay: function(input) {
-            const $input = $(input);
-            const colorValue = $input.val();
-            const $wrapper = $input.closest('.color-input-wrapper');
-            const $valueSpan = $wrapper.find('.color-value');
-            
-            $valueSpan.text(colorValue.toUpperCase());
-        },
-        
-        updateSizeDisplay: function(input) {
-            const $input = $(input);
-            const sizeValue = $input.val();
-            const $wrapper = $input.closest('.size-input-wrapper');
-            const $valueSpan = $wrapper.find('.size-value');
-            
-            $valueSpan.text(sizeValue + 'px');
-        },
-        
-        updateMarginDisplay: function(input) {
-            const $input = $(input);
-            const marginValue = $input.val();
-            const $wrapper = $input.closest('.margin-input-wrapper');
-            const $valueSpan = $wrapper.find('.margin-value');
-            
-            $valueSpan.text(marginValue + 'px');
-        },
-        
-        hasCustomizations: function() {
-            return this.elements.qrColor.val() !== this.config.defaultColors.foreground ||
-                   this.elements.qrBgColor.val() !== this.config.defaultColors.background ||
-                   parseInt(this.elements.qrSize.val()) !== 256;
-        },
-        
-        applyCustomizations: function() {
-            const qrUrl = this.elements.shareableLink.val();
-            
-            if (!qrUrl || qrUrl.includes('Genera')) {
-                this.showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
-                return;
-            }
-            
-            const config = {
-                url: qrUrl,
-                color: this.elements.qrColor.val(),
-                bgColor: this.elements.qrBgColor.val(),
-                size: parseInt(this.elements.qrSize.val()),
-                margin: this.elements.qrMargin.length ? parseInt(this.elements.qrMargin.val()) : 4
-            };
-            
-            try {
-                this.generateCustomQr(config);
-                this.showToast(wasenderQrAdvanced.strings.customizationApplied, 'success');
-            } catch (error) {
-                console.error('Errore generazione QR:', error);
-                this.showToast('Errore nella personalizzazione del QR Code', 'error');
-            }
-        },
-        
-        generateCustomQr: function(config) {
-            const container = this.elements.qrPreview;
-            container.empty();
-            
-            const canvas = document.createElement('canvas');
-            
-            this.state.currentQr = new QRious({
-                element: canvas,
-                value: config.url,
-                size: config.size,
-                foreground: config.color,
-                background: config.bgColor,
-                margin: config.margin || 4
-            });
-            
-            container.append(canvas);
-            
-            // Salva configurazione per export/save
-            this.state.currentQr.config = config;
-            this.state.currentQr.canvas = canvas;
-        },
-        
-        exportQrAsPng: function() {
-            if (!this.state.currentQr || !this.state.currentQr.canvas) {
-                this.showToast('Applica prima le personalizzazioni al QR Code', 'error');
-                return;
-            }
-            
-            try {
-                const canvas = this.state.currentQr.canvas;
-                const link = document.createElement('a');
-                link.download = `qr-whatsapp-${Date.now()}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
-                
-                this.showToast(wasenderQrAdvanced.strings.exportSuccess, 'success');
-            } catch (error) {
-                console.error('Errore export PNG:', error);
-                this.showToast('Errore durante l\\'export del PNG', 'error');
-            }
-        },
-        
-        exportQrAsSvg: function() {
-            if (!this.state.currentQr) {
-                this.showToast('Applica prima le personalizzazioni al QR Code', 'error');
-                return;
-            }
-            
-            try {
-                // Genera SVG usando la libreria QRious se supportata
-                const svgData = this.generateSvgFromQr(this.state.currentQr.config);
-                const blob = new Blob([svgData], {type: 'image/svg+xml'});
-                const url = URL.createObjectURL(blob);
-                
-                const link = document.createElement('a');
-                link.download = `qr-whatsapp-${Date.now()}.svg`;
-                link.href = url;
-                link.click();
-                
-                URL.revokeObjectURL(url);
-                this.showToast('QR Code esportato come SVG!', 'success');
-            } catch (error) {
-                console.error('Errore export SVG:', error);
-                this.showToast('Errore durante l\\'export del SVG', 'error');
-            }
-        },
-        
-        generateSvgFromQr: function(config) {
-            // Implementazione base SVG - può essere migliorata
-            return `
-                <svg xmlns="http://www.w3.org/2000/svg" width="${config.size}" height="${config.size}">
-                    <rect width="100%" height="100%" fill="${config.bgColor}"/>
-                    <!-- QR data would be generated here -->
-                    <text x="50%" y="50%" text-anchor="middle" fill="${config.color}">QR Code</text>
-                </svg>
-            `;
-        },
-        
-        resetCustomizations: function() {
-            this.elements.qrColor.val(this.config.defaultColors.foreground);
-            this.elements.qrBgColor.val(this.config.defaultColors.background);
-            this.elements.qrSize.val(256);
-            if (this.elements.qrMargin.length) {
-                this.elements.qrMargin.val(4);
-            }
-            
-            this.initColorPickers();
-            this.initRangeSliders();
-            
-            // Rimuovi QR personalizzato
-            this.elements.qrPreview.html(`
-                <div class="qr-placeholder">
-                    <div class="placeholder-icon">📱</div>
-                    <div class="placeholder-text">Il QR personalizzato apparirà qui...</div>
-                    <div class="placeholder-hint">Genera un QR Code e applica le personalizzazioni</div>
-                </div>
-            `);
-            
-            this.state.currentQr = null;
-            this.showToast('Personalizzazioni resettate', 'success');
-        },
-        
-        // ===============================
-        // GESTIONE QR SALVATI
-        // ===============================
-        
-        saveCurrentQr: function() {
-            const qrName = this.elements.saveQrName.val().trim();
-            
-            if (!qrName) {
-                this.showToast(wasenderQrAdvanced.strings.nameRequired, 'error');
-                this.elements.saveQrName.focus();
-                return;
-            }
-            
-            if (!this.state.currentQr || !this.state.currentQr.config) {
-                this.showToast('Genera e personalizza un QR Code prima di salvarlo', 'error');
-                return;
-            }
-            
-            this.setButtonLoading(this.elements.saveQrBtn, true);
-            
-            const qrConfig = JSON.stringify({
-                type: 'advanced',
-                color: this.state.currentQr.config.color,
-                bgColor: this.state.currentQr.config.bgColor,
-                size: this.state.currentQr.config.size,
-                margin: this.state.currentQr.config.margin
-            });
-            
-            this.ajaxRequest('wasender_qr_advanced_save_qr', {
-                qr_name: qrName,
-                qr_config: qrConfig,
-                qr_url: this.state.currentQr.config.url,
-                short_url: this.elements.shareableLink.val()
-            }, (response) => {
-                if (response.success) {
-                    this.showToast(wasenderQrAdvanced.strings.qrSaved, 'success');
-                    this.elements.saveQrName.val('');
-                    this.loadSavedQrs();
-                } else {
-                    this.showToast('Errore: ' + response.data, 'error');
-                }
-            }, () => {
-                this.setButtonLoading(this.elements.saveQrBtn, false);
-            });
-        },
-        
-        renderSavedQrs: function() {
-            const container = this.elements.savedQrsList;
-            
-            if (this.state.savedQrs.length === 0) {
-                container.html(`
-                    <div class="loading-placeholder">
-                        📱 Nessun QR Code salvato ancora.<br>
-                        <small>Genera un QR Code e salvalo per iniziare la tua libreria personale!</small>
-                    </div>
-                `);
-                return;
-            }
-            
-            // Applica filtri
-            const filteredQrs = this.getFilteredQrs();
-            
-            let html = '';
-            filteredQrs.forEach(qr => {
-                const createdDate = new Date(qr.created_at).toLocaleDateString('it-IT');
-                const qrConfig = this.parseJsonSafely(qr.qr_config);
-                
-                html += `
-                    <div class="saved-qr-item" data-qr-id="${qr.id}">
-                        <div class="qr-item-header">
-                            <h6 class="qr-item-title">${this.escapeHtml(qr.qr_name)}</h6>
-                            <span class="qr-item-date">${createdDate}</span>
-                        </div>
-                        
-                        <div class="qr-item-preview">
-                            <canvas class="saved-qr-canvas" width="80" height="80" data-url="${this.escapeHtml(qr.qr_url || '')}"></canvas>
-                        </div>
-                        
-                        <div class="qr-item-info">
-                            <div class="qr-info-item">
-                                <span class="qr-info-label">Click:</span>
-                                <span>${qr.clicks || 0}</span>
-                            </div>
-                            <div class="qr-info-item">
-                                <span class="qr-info-label">Tipo:</span>
-                                <span>${qrConfig.type || 'Standard'}</span>
-                            </div>
-                        </div>
-                        
-                        <div class="qr-item-actions">
-                            <button class="btn btn-primary load-qr-btn" data-qr-id="${qr.id}">
-                                <span class="btn-icon">📱</span> Carica
-                            </button>
-                            <button class="btn btn-secondary copy-qr-link-btn" data-qr-url="${this.escapeHtml(qr.qr_url || '')}">
-                                <span class="btn-icon">📋</span> Copia Link
-                            </button>
-                            <button class="btn btn-secondary delete-qr-btn" data-qr-id="${qr.id}">
-                                <span class="btn-icon">🗑️</span> Elimina
-                            </button>
-                        </div>
-                    </div>
-                `;
-            });
-            
-            container.html(html);
-            
-            // Genera preview QR
-            setTimeout(() => this.generateSavedQrPreviews(), 100);
-        },
-        
-        generateSavedQrPreviews: function() {
-            $('.saved-qr-canvas').each((i, canvas) => {
-                const qrUrl = $(canvas).data('url');
-                
-                if (qrUrl && qrUrl.startsWith('http')) {
-                    try {
-                        new QRious({
-                            element: canvas,
-                            value: qrUrl,
-                            size: 80,
-                            foreground: '#333333',
-                            background: '#ffffff'
-                        });
-                    } catch (error) {
-                        console.warn('Errore generazione preview QR:', error);
-                        $(canvas).parent().html('<span style="color: #999;">Preview non disponibile</span>');
-                    }
-                }
-            });
-        },
-        
-        getFilteredQrs: function() {
-            let filtered = [...this.state.savedQrs];
-            
-            // Filtro ricerca
-            const searchTerm = this.elements.qrSearch.val().toLowerCase();
-            if (searchTerm) {
-                filtered = filtered.filter(qr => 
-                    qr.qr_name.toLowerCase().includes(searchTerm) ||
-                    (qr.qr_url && qr.qr_url.toLowerCase().includes(searchTerm))
-                );
-            }
-            
-            // Filtro tipo
-            const filterType = this.elements.qrFilter.val();
-            if (filterType === 'recent') {
-                filtered.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-            } else if (filterType === 'popular') {
-                filtered.sort((a, b) => (b.clicks || 0) - (a.clicks || 0));
-            } else if (filterType === 'custom') {
-                filtered = filtered.filter(qr => {
-                    const config = this.parseJsonSafely(qr.qr_config);
-                    return config.type === 'advanced';
-                });
-            }
-            
-            return filtered;
-        },
-        
-        filterSavedQrs: function() {
-            this.renderSavedQrs();
-        },
-        
-        loadSavedQr: function(event) {
-            const qrId = $(event.target).closest('.load-qr-btn').data('qr-id');
-            const qrData = this.state.savedQrs.find(qr => qr.id == qrId);
-            
-            if (!qrData) {
-                this.showToast('QR Code non trovato', 'error');
-                return;
-            }
-            
-            try {
-                const qrConfig = this.parseJsonSafely(qrData.qr_config);
-                
-                // Applica configurazioni
-                if (qrConfig.color) this.elements.qrColor.val(qrConfig.color);
-                if (qrConfig.bgColor) this.elements.qrBgColor.val(qrConfig.bgColor);
-                if (qrConfig.size) this.elements.qrSize.val(qrConfig.size);
-                if (qrConfig.margin && this.elements.qrMargin.length) {
-                    this.elements.qrMargin.val(qrConfig.margin);
-                }
-                
-                // Aggiorna display
-                this.initColorPickers();
-                this.initRangeSliders();
-                
-                // Carica URL
-                if (qrData.short_url) {
-                    this.elements.shareableLink.val(qrData.short_url);
-                } else if (qrData.qr_url) {
-                    this.elements.shareableLink.val(qrData.qr_url);
-                }
-                
-                // Applica personalizzazioni se c'è un URL
-                if (qrData.qr_url) {
-                    setTimeout(() => this.applyCustomizations(), 200);
-                }
-                
-                this.showToast(wasenderQrAdvanced.strings.qrLoaded, 'success');
-                
-            } catch (error) {
-                console.error('Errore caricamento QR:', error);
-                this.showToast('Errore nel caricamento del QR Code', 'error');
-            }
-        },
-        
-        deleteSavedQr: function(event) {
-            const qrId = $(event.target).closest('.delete-qr-btn').data('qr-id');
-            
-            if (!confirm(wasenderQrAdvanced.strings.confirmDelete)) {
-                return;
-            }
-            
-            const $btn = $(event.target).closest('.delete-qr-btn');
-            this.setButtonLoading($btn, true);
-            
-            this.ajaxRequest('wasender_qr_advanced_delete_qr', {
-                qr_id: qrId
-            }, (response) => {
-                if (response.success) {
-                    this.showToast(wasenderQrAdvanced.strings.qrDeleted, 'success');
-                    this.state.savedQrs = this.state.savedQrs.filter(qr => qr.id != qrId);
-                    this.renderSavedQrs();
-                } else {
-                    this.showToast('Errore: ' + response.data, 'error');
-                }
-            }, () => {
-                this.setButtonLoading($btn, false);
-            });
-        },
-        
-        copySavedQrLink: function(event) {
-            const qrUrl = $(event.target).closest('.copy-qr-link-btn').data('qr-url');
-            
-            if (!qrUrl) {
-                this.showToast('Link non disponibile', 'error');
-                return;
-            }
-            
-            this.copyToClipboard(qrUrl).then(() => {
-                this.showToast(wasenderQrAdvanced.strings.linkCopied, 'success');
-            });
-        },
-        
-        // ===============================
-        // ANALYTICS
-        // ===============================
-        
-        updateAnalyticsDisplay: function(data) {
-            this.elements.totalQrGenerated.text(data.total_qr || 0);
-            this.elements.totalClicks.text(data.total_clicks || 0);
-            this.elements.clicksToday.text(data.clicks_today || 0);
-            this.elements.shortlinksActive.text(data.shortlinks_active || 0);
-        },
-        
-        // ===============================
-        // UTILITY FUNCTIONS
-        // ===============================
-        
-        ajaxRequest: function(action, data, successCallback, completeCallback) {
-            const requestData = {
-                action: action,
-                nonce: wasenderQrAdvanced.nonce,
-                ...data
-            };
-            
-            $.ajax({
-                url: wasenderQrAdvanced.ajaxurl,
-                type: 'POST',
-                data: requestData,
-                success: successCallback || function(response) {
-                    console.log('AJAX Success:', response);
-                },
-                error: function(xhr, status, error) {
-                    console.error('AJAX Error:', error);
-                    this.showToast('Errore di connessione: ' + error, 'error');
-                }.bind(this),
-                complete: completeCallback || function() {}
-            });
-        },
-        
-        showToast: function(message, type = 'success') {
-            // Rimuovi toast esistenti
-            $('.qr-advanced-toast').remove();
-            
-            const toastClass = `qr-advanced-toast ${type === 'error' ? 'error' : (type === 'warning' ? 'warning' : '')}`;
-            const toast = $(`<div class="${toastClass}">${this.escapeHtml(message)}</div>`);
-            
-            $('body').append(toast);
-            
-            // Mostra con animazione
-            setTimeout(() => toast.addClass('show'), 100);
-            
-            // Nascondi dopo 4 secondi
-            setTimeout(() => {
-                toast.removeClass('show');
-                setTimeout(() => toast.remove(), this.config.animationDuration);
-            }, 4000);
-        },
-        
-        setLoading: function($element, isLoading, message = 'Caricamento...') {
-            if (isLoading) {
-                $element.html(`
-                    <div class="loading-placeholder">
-                        <div class="loading-spinner">⏳</div>
-                        ${message}
-                    </div>
-                `);
-            }
-        },
-        
-        setButtonLoading: function($button, isLoading) {
-            if (isLoading) {
-                if (!$button.data('original-html')) {
-                    $button.data('original-html', $button.html());
-                }
-                $button.addClass('loading').prop('disabled', true);
-            } else {
-                const originalHtml = $button.data('original-html');
-                if (originalHtml) {
-                    $button.html(originalHtml).removeClass('loading').prop('disabled', false);
-                }
-            }
-        },
-        
-        copyToClipboard: function(text) {
-            return new Promise((resolve, reject) => {
-                if (navigator.clipboard && navigator.clipboard.writeText) {
-                    navigator.clipboard.writeText(text).then(resolve).catch(reject);
-                } else {
-                    // Fallback
-                    const textArea = document.createElement('textarea');
-                    textArea.value = text;
-                    textArea.style.position = 'fixed';
-                    textArea.style.opacity = '0';
-                    document.body.appendChild(textArea);
-                    textArea.select();
-                    
-                    try {
-                        const successful = document.execCommand('copy');
-                        document.body.removeChild(textArea);
-                        if (successful) resolve();
-                        else reject(new Error('Copy command failed'));
-                    } catch (err) {
-                        document.body.removeChild(textArea);
-                        reject(err);
-                    }
-                }
-            });
-        },
-        
-        escapeHtml: function(text) {
-            if (!text) return '';
-            const div = document.createElement('div');
-            div.textContent = text;
-            return div.innerHTML;
-        },
-        
-        escapeRegExp: function(string) {
-            return string.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');
-        },
-        
-        parseJsonSafely: function(jsonString) {
-            try {
-                return JSON.parse(jsonString || '{}');
-            } catch (error) {
-                return {};
-            }
-        },
-        
-        showError: function(message) {
-            console.error('QR Advanced Error:', message);
-            this.showToast(message, 'error');
-        },
-        
-        handleResize: function() {
-            // Handle responsive behavior if needed
-        }
-    };
+    let currentQrData = null;
+    let currentQrCode = null;
+    let savedQrList = [];
+    let templateList = [];
+    let isGeneratingShortlink = false;
+    let isLoadingData = false;
 
     // ===============================
     // INIZIALIZZAZIONE
     // ===============================
     
     $(document).ready(function() {
-        // Controllo se siamo nella tab QR Advanced
-        if ($('#qr-advanced-tab-content').length > 0) {
-            QrAdvanced.init();
+        if ($('#qr-advanced-tab-content').length === 0) {
+            return; // Non siamo nella tab QR Advanced
         }
+
+        console.log('🚀 Inizializzazione QR Advanced Plugin...');
         
-        // Esposizione API globale per integrazione
-        window.wasenderQrAdvanced = {
-            loadQrFromMain: function(qrUrl) {
-                if (QrAdvanced.elements.shareableLink) {
-                    QrAdvanced.elements.shareableLink.val(qrUrl);
-                    QrAdvanced.handleMainQrGenerated({url: qrUrl});
+        initializePlugin();
+    });
+
+    function initializePlugin() {
+        // Bind eventi
+        bindEvents();
+        
+        // Carica dati iniziali
+        loadInitialData();
+        
+        // Inizializza componenti
+        initializeComponents();
+        
+        // Controlla integrazione con Generatore QR principale
+        checkMainQrIntegration();
+        
+        console.log('✅ QR Advanced Plugin inizializzato correttamente');
+    }
+
+    // ===============================
+    // EVENT BINDING
+    // ===============================
+    
+    function bindEvents() {
+        // Shortlink controls
+        $('#copy-shareable-link').on('click', copyShareableLink);
+        $('#create-custom-shortlink').on('click', createCustomShortlink);
+        
+        // Template controls
+        $('#message-template-selector').on('change', handleTemplateChange);
+        $('#compose-message-btn').on('click', applyTemplate);
+        $('#preview-template-btn').on('click', previewTemplate);
+        
+        // Customization controls
+        $('#qr-color, #qr-bg-color').on('change', updateColorValue);
+        $('#qr-size').on('input', updateSizeValue);
+        $('#apply-customizations-btn').on('click', applyCustomizations);
+        $('#export-qr-png-btn').on('click', exportQrAsPng);
+        $('#reset-customizations-btn').on('click', resetCustomizations);
+        
+        // Management controls
+        $('#save-qr-btn').on('click', saveCurrentQr);
+        $(document).on('click', '.load-qr-btn', loadSavedQr);
+        $(document).on('click', '.delete-qr-btn', deleteSavedQr);
+        $(document).on('click', '.copy-qr-link-btn', copySavedQrLink);
+        
+        // Library controls
+        $('#qr-search').on('input', debounce(filterSavedQrs, 300));
+        $('#qr-filter').on('change', filterSavedQrs);
+        
+        // Modal controls
+        $('.modal-close').on('click', closeModal);
+        $(document).on('click', '.wasender-modal', function(e) {
+            if (e.target === this) closeModal();
+        });
+        
+        // Integrazione con Generatore QR principale
+        $(document).on('qrGenerated', handleMainQrGenerated);
+        
+        // Keyboard shortcuts
+        $(document).on('keydown', handleKeyboardShortcuts);
+    }
+
+    // ===============================
+    // CARICAMENTO DATI
+    // ===============================
+    
+    function loadInitialData() {
+        showLoading('#saved-qrs-list', 'Caricamento QR Code salvati...');
+        
+        // Carica QR salvati
+        loadSavedQrs();
+        
+        // Carica template messaggi
+        loadMessageTemplates();
+        
+        // Carica analytics
+        loadAnalytics();
+    }
+
+    function loadSavedQrs() {
+        if (isLoadingData) return;
+        isLoadingData = true;
+
+        $.ajax({
+            url: ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'wasender_qr_advanced_get_saved_qrs',
+                nonce: wasenderQrAdvanced.nonce
+            },
+            success: function(response) {
+                if (response.success) {
+                    savedQrList = response.data || [];
+                    renderSavedQrList();
+                } else {
+                    showError('Errore nel caricamento QR salvati: ' + response.data);
                 }
             },
-            
-            getCurrentQr: function() {
-                return QrAdvanced.state.currentQr;
+            error: function(xhr, status, error) {
+                showError('Errore di connessione: ' + error);
+                $('#saved-qrs-list').html('<div class="loading-placeholder">Errore nel caricamento dei QR Code salvati.</div>');
             },
-            
-            applyCustomizations: function() {
-                QrAdvanced.applyCustomizations();
-            },
-            
-            showToast: function(message, type) {
-                QrAdvanced.showToast(message, type);
-            },
-            
-            getSavedQrs: function() {
-                return QrAdvanced.state.savedQrs;
+            complete: function() {
+                isLoadingData = false;
             }
+        });
+    }
+
+    function loadMessageTemplates() {
+        $.ajax({
+            url: ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'wasender_qr_advanced_get_templates',
+                nonce: wasenderQrAdvanced.nonce
+            },
+            success: function(response) {
+                if (response.success) {
+                    templateList = response.data || [];
+                    
+                    // Aggiungi template predefiniti
+                    const defaultTemplates = getDefaultTemplates();
+                    templateList = [...defaultTemplates, ...templateList];
+                    
+                    renderTemplateSelector();
+                }
+            },
+            error: function() {
+                // Usa solo template predefiniti in caso di errore
+                templateList = getDefaultTemplates();
+                renderTemplateSelector();
+            }
+        });
+    }
+
+    function loadAnalytics() {
+        // Placeholder per caricamento analytics
+        // Implementazione futura per statistiche dettagliate
+    }
+
+    // ===============================
+    // RENDERING
+    // ===============================
+    
+    function renderSavedQrList() {
+        const container = $('#saved-qrs-list');
+        
+        if (savedQrList.length === 0) {
+            container.html(`
+                <div class="loading-placeholder">
+                    📱 Nessun QR Code salvato ancora.<br>
+                    <small>Genera un QR Code e salvalo per iniziare la tua libreria personale!</small>
+                </div>
+            `);
+            return;
+        }
+
+        let html = '';
+        savedQrList.forEach(function(qr) {
+            const createdDate = new Date(qr.created_at).toLocaleDateString('it-IT');
+            const qrConfig = qr.qr_config ? JSON.parse(qr.qr_config) : {};
+            
+            html += `
+                <div class="saved-qr-item" data-qr-id="${qr.id}">
+                    <div class="qr-item-header">
+                        <h6 class="qr-item-title">${escapeHtml(qr.qr_name)}</h6>
+                        <span class="qr-item-date">${createdDate}</span>
+                    </div>
+                    
+                    <div class="qr-item-preview">
+                        <canvas class="saved-qr-canvas" width="80" height="80"></canvas>
+                    </div>
+                    
+                    <div class="qr-item-info">
+                        <div class="qr-info-item">
+                            <span class="qr-info-label">Click:</span>
+                            <span>${qr.clicks || 0}</span>
+                        </div>
+                        <div class="qr-info-item">
+                            <span class="qr-info-label">Tipo:</span>
+                            <span>${qrConfig.type || 'Standard'}</span>
+                        </div>
+                    </div>
+                    
+                    <div class="qr-item-actions">
+                        <button class="btn btn-primary load-qr-btn" data-qr-id="${qr.id}" title="Carica questo QR Code">
+                            <span class="btn-icon">📱</span> Carica
+                        </button>
+                        <button class="btn btn-secondary copy-qr-link-btn" data-qr-url="${escapeHtml(qr.qr_url || '')}" title="Copia link QR Code">
+                            <span class="btn-icon">📋</span> Copia Link
+                        </button>
+                        <button class="btn btn-secondary delete-qr-btn" data-qr-id="${qr.id}" title="Elimina QR Code">
+                            <span class="btn-icon">🗑️</span> Elimina
+                        </button>
+                    </div>
+                </div>
+            `;
+        });
+
+        container.html(html);
+        
+        // Genera preview QR per ogni item salvato
+        generateSavedQrPreviews();
+    }
+
+    function renderTemplateSelector() {
+        const selector = $('#message-template-selector');
+        let html = '<option value="">Seleziona un template...</option>';
+        
+        templateList.forEach(function(template) {
+            const templateId = template.id || template.template_name;
+            html += `<option value="${escapeHtml(templateId)}">${escapeHtml(template.template_name)}</option>`;
+        });
+        
+        selector.html(html);
+    }
+
+    function generateSavedQrPreviews() {
+        $('.saved-qr-canvas').each(function() {
+            const canvas = this;
+            const qrItem = $(this).closest('.saved-qr-item');
+            const qrId = qrItem.data('qr-id');
+            const qrData = savedQrList.find(qr => qr.id == qrId);
+            
+            if (qrData && qrData.qr_url) {
+                try {
+                    new QRious({
+                        element: canvas,
+                        value: qrData.qr_url,
+                        size: 80,
+                        foreground: '#333333',
+                        background: '#ffffff'
+                    });
+                } catch (error) {
+                    console.warn('Errore generazione preview QR:', error);
+                    $(canvas).parent().html('<span style="color: #999; font-size: 12px;">Preview non disponibile</span>');
+                }
+            }
+        });
+    }
+
+    // ===============================
+    // SHORTLINK FUNCTIONALITY
+    // ===============================
+    
+    function copyShareableLink() {
+        const shareableLink = $('#shareable-link').val();
+        
+        if (!shareableLink || shareableLink.includes('Genera un QR Code')) {
+            showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
+            return;
+        }
+
+        copyToClipboard(shareableLink).then(function() {
+            showToast(wasenderQrAdvanced.strings.linkCopied, 'success');
+        }).catch(function() {
+            showToast('Errore nella copia del link', 'error');
+        });
+    }
+
+    function createCustomShortlink() {
+        const longUrl = $('#shareable-link').val();
+        
+        if (!longUrl || longUrl.includes('Genera un QR Code')) {
+            showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
+            return;
+        }
+
+        const customCode = prompt('Inserisci un codice personalizzato per il link breve (opzionale):');
+        if (customCode === null) return; // Utente ha cancellato
+
+        if (isGeneratingShortlink) return;
+        isGeneratingShortlink = true;
+
+        const btn = $('#create-custom-shortlink');
+        const originalText = btn.html();
+        btn.addClass('loading').html('<span class="btn-icon">⏳</span> Generando...');
+
+        $.ajax({
+            url: ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'wasender_qr_advanced_generate_shortlink',
+                nonce: wasenderQrAdvanced.nonce,
+                long_url: longUrl,
+                custom_code: customCode.trim(),
+                title: 'QR Code WhatsApp'
+            },
+            success: function(response) {
+                if (response.success) {
+                    $('#shareable-link').val(response.data.short_url);
+                    showToast(wasenderQrAdvanced.strings.shortlinkGenerated, 'success');
+                } else {
+                    showToast('Errore: ' + response.data, 'error');
+                }
+            },
+            error: function() {
+                showToast(wasenderQrAdvanced.strings.errorConnection, 'error');
+            },
+            complete: function() {
+                btn.removeClass('loading').html(originalText);
+                isGeneratingShortlink = false;
+            }
+        });
+    }
+
+    // ===============================
+    // TEMPLATE FUNCTIONALITY
+    // ===============================
+    
+    function handleTemplateChange() {
+        const selectedValue = $(this).val();
+        const fieldsContainer = $('#dynamic-fields-container');
+        const actionsContainer = $('.template-actions');
+        
+        if (!selectedValue) {
+            fieldsContainer.hide().empty();
+            actionsContainer.hide();
+            return;
+        }
+
+        const template = templateList.find(t => (t.id || t.template_name) === selectedValue);
+        if (!template) return;
+
+        // Parse template fields
+        let fields = [];
+        try {
+            fields = JSON.parse(template.template_fields || '[]');
+        } catch (error) {
+            console.warn('Errore parsing template fields:', error);
+            fields = [];
+        }
+
+        // Genera campi dinamici
+        let html = '';
+        if (fields.length > 0) {
+            fields.forEach(function(field) {
+                html += `
+                    <div class="field-group">
+                        <label class="control-label" for="template_${field.name}">
+                            ${escapeHtml(field.label)}
+                        </label>
+                        <input type="text" 
+                               id="template_${field.name}" 
+                               name="${field.name}"
+                               placeholder="${escapeHtml(field.placeholder || '')}"
+                               class="template-field">
+                    </div>
+                `;
+            });
+        } else {
+            html = '<p style="text-align: center; color: #666; font-style: italic;">Questo template non richiede campi personalizzabili.</p>';
+        }
+
+        fieldsContainer.html(html).show();
+        actionsContainer.show();
+        
+        // Store template data
+        fieldsContainer.data('template', template);
+    }
+
+    function applyTemplate() {
+        const fieldsContainer = $('#dynamic-fields-container');
+        const template = fieldsContainer.data('template');
+        
+        if (!template) {
+            showToast('Seleziona prima un template', 'error');
+            return;
+        }
+
+        let message = template.template_message;
+        
+        // Sostituisci placeholder con valori dei campi
+        fieldsContainer.find('.template-field').each(function() {
+            const fieldName = $(this).attr('name');
+            const fieldValue = $(this).val() || $(this).attr('placeholder');
+            const placeholder = '{' + fieldName + '}';
+            message = message.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), fieldValue);
+        });
+
+        // Applica il messaggio al form QR principale se esiste
+        const mainMessageField = $('#messageText');
+        if (mainMessageField.length) {
+            mainMessageField.val(message);
+            showToast(wasenderQrAdvanced.strings.templateApplied, 'success');
+            
+            // Trigger evento per notificare il generatore principale
+            $(document).trigger('templateApplied', {message: message, template: template});
+        } else {
+            // Fallback: mostra il messaggio generato
+            showToast('Messaggio generato! Copia e incolla nel generatore QR.', 'success');
+            copyToClipboard(message);
+        }
+    }
+
+    function previewTemplate() {
+        const fieldsContainer = $('#dynamic-fields-container');
+        const template = fieldsContainer.data('template');
+        
+        if (!template) {
+            showToast('Seleziona prima un template', 'error');
+            return;
+        }
+
+        let message = template.template_message;
+        
+        // Sostituisci placeholder con valori dei campi
+        fieldsContainer.find('.template-field').each(function() {
+            const fieldName = $(this).attr('name');
+            const fieldValue = $(this).val() || $(this).attr('placeholder');
+            const placeholder = '{' + fieldName + '}';
+            message = message.replace(new RegExp(placeholder.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'), fieldValue);
+        });
+
+        // Mostra anteprima
+        $('#message-preview-content').text(message);
+        $('#template-preview').show();
+    }
+
+    function getDefaultTemplates() {
+        return [
+            {
+                id: 'welcome',
+                template_name: '👋 Benvenuto',
+                template_fields: JSON.stringify([
+                    {name: 'nome_azienda', label: 'Nome Azienda', placeholder: 'La Tua Azienda'},
+                    {name: 'settore', label: 'Settore', placeholder: 'es: Ristorante, Negozio...'}
+                ]),
+                template_message: 'Ciao! Benvenuto da {nome_azienda}! 👋\n\nSiamo un {settore} e saremo felici di aiutarti.\n\nScrivici per ricevere maggiori informazioni!'
+            },
+            {
+                id: 'support',
+                template_name: '🆘 Supporto',
+                template_fields: JSON.stringify([
+                    {name: 'nome_supporto', label: 'Nome Operatore', placeholder: 'Marco'},
+                    {name: 'orario_supporto', label: 'Orario Supporto', placeholder: '9-18'}
+                ]),
+                template_message: 'Ciao! Sono {nome_supporto} del supporto clienti 🆘\n\nSono disponibile dalle {orario_supporto} per aiutarti con qualsiasi domanda.\n\nCome posso assisterti oggi?'
+            },
+            {
+                id: 'promo',
+                template_name: '🎉 Promozione',
+                template_fields: JSON.stringify([
+                    {name: 'offerta', label: 'Dettagli Offerta', placeholder: 'Sconto 20%'},
+                    {name: 'scadenza', label: 'Scadenza', placeholder: '31/12/2024'}
+                ]),
+                template_message: '🎉 OFFERTA SPECIALE! 🎉\n\n{offerta}\n\nValidità fino al {scadenza}\n\nNon perdere questa occasione! Contattaci subito per maggiori dettagli.'
+            },
+            {
+                id: 'info',
+                template_name: 'ℹ️ Informazioni',
+                template_fields: JSON.stringify([
+                    {name: 'tipo_info', label: 'Tipo Informazione', placeholder: 'Orari, Prezzi, Servizi...'},
+                    {name: 'contatto_extra', label: 'Contatto Aggiuntivo', placeholder: 'email@esempio.com'}
+                ]),
+                template_message: 'ℹ️ Informazioni su {tipo_info}\n\nPer ricevere dettagli completi, scrivici qui o contattaci a:\n{contatto_extra}\n\nSaremo felici di aiutarti!'
+            }
+        ];
+    }
+
+    // ===============================
+    // CUSTOMIZATION FUNCTIONALITY
+    // ===============================
+    
+    function initializeComponents() {
+        initColorPickers();
+        initSizeSlider();
+        updateQrStatusIndicator();
+    }
+
+    function initColorPickers() {
+        $('#qr-color, #qr-bg-color').each(function() {
+            updateColorValue.call(this);
+        });
+    }
+
+    function initSizeSlider() {
+        updateSizeValue.call($('#qr-size')[0]);
+    }
+
+    function updateColorValue() {
+        const colorInput = $(this);
+        const colorValue = colorInput.val();
+        const wrapper = colorInput.closest('.color-input-wrapper');
+        const valueSpan = wrapper.find('.color-value');
+        
+        valueSpan.text(colorValue.toUpperCase());
+    }
+
+    function updateSizeValue() {
+        const sizeInput = $(this);
+        const sizeValue = sizeInput.val();
+        const wrapper = sizeInput.closest('.size-input-wrapper');
+        const valueSpan = wrapper.find('.size-value');
+        
+        valueSpan.text(sizeValue + 'px');
+    }
+
+    function applyCustomizations() {
+        const qrColor = $('#qr-color').val();
+        const qrBgColor = $('#qr-bg-color').val();
+        const qrSize = parseInt($('#qr-size').val());
+        
+        // Ottieni URL del QR corrente dal generatore principale
+        const mainGeneratedUrl = $('#generated-url').val();
+        if (!mainGeneratedUrl || mainGeneratedUrl.includes('Genera')) {
+            showToast(wasenderQrAdvanced.strings.generateQrFirst, 'error');
+            return;
+        }
+
+        // Genera QR personalizzato nella preview advanced
+        const previewContainer = $('#advanced-qr-preview');
+        previewContainer.html('');
+        
+        try {
+            const canvas = document.createElement('canvas');
+            currentQrCode = new QRious({
+                element: canvas,
+                value: mainGeneratedUrl,
+                size: qrSize,
+                foreground: qrColor,
+                background: qrBgColor
+            });
+            
+            previewContainer.append(canvas);
+            
+            // Salva i dati QR correnti per export/save
+            currentQrData = {
+                url: mainGeneratedUrl,
+                color: qrColor,
+                bgColor: qrBgColor,
+                size: qrSize,
+                canvas: canvas
+            };
+            
+            showToast(wasenderQrAdvanced.strings.customizationApplied, 'success');
+            
+        } catch (error) {
+            console.error('Errore generazione QR personalizzato:', error);
+            showToast('Errore nella personalizzazione del QR Code', 'error');
+        }
+    }
+
+    function resetCustomizations() {
+        $('#qr-color').val('#000000');
+        $('#qr-bg-color').val('#FFFFFF');
+        $('#qr-size').val('256');
+        
+        updateColorValue.call($('#qr-color')[0]);
+        updateColorValue.call($('#qr-bg-color')[0]);
+        updateSizeValue.call($('#qr-size')[0]);
+        
+        // Reset preview
+        $('#advanced-qr-preview').html(`
+            <div class="qr-placeholder">
+                <div class="placeholder-icon">📱</div>
+                <div class="placeholder-text">Il QR personalizzato apparirà qui...</div>
+                <div class="placeholder-hint">Genera un QR Code e applica le personalizzazioni</div>
+            </div>
+        `);
+        
+        currentQrData = null;
+        currentQrCode = null;
+        
+        showToast('Personalizzazioni resettate', 'success');
+    }
+
+    function exportQrAsPng() {
+        if (!currentQrCode || !currentQrData) {
+            showToast('Applica prima le personalizzazioni al QR Code', 'error');
+            return;
+        }
+
+        try {
+            const canvas = currentQrData.canvas;
+            const link = document.createElement('a');
+            link.download = 'qr-whatsapp-personalizzato.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            
+            showToast(wasenderQrAdvanced.strings.exportSuccess, 'success');
+            
+        } catch (error) {
+            console.error('Errore export PNG:', error);
+            showToast('Errore durante l\'export del PNG', 'error');
+        }
+    }
+
+    // ===============================
+    // MANAGEMENT FUNCTIONALITY
+    // ===============================
+    
+    function saveCurrentQr() {
+        const qrName = $('#save-qr-name').val().trim();
+        
+        if (!qrName) {
+            showToast(wasenderQrAdvanced.strings.nameRequired, 'error');
+            $('#save-qr-name').focus();
+            return;
+        }
+
+        if (!currentQrData) {
+            showToast('Genera e personalizza un QR Code prima di salvarlo', 'error');
+            return;
+        }
+
+        const btn = $('#save-qr-btn');
+        const originalText = btn.html();
+        btn.addClass('loading').html('<span class="btn-icon">💾</span> Salvando...');
+
+        const qrConfig = JSON.stringify({
+            type: 'advanced',
+            color: currentQrData.color,
+            bgColor: currentQrData.bgColor,
+            size: currentQrData.size
+        });
+
+        $.ajax({
+            url: ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'wasender_qr_advanced_save_qr',
+                nonce: wasenderQrAdvanced.nonce,
+                qr_name: qrName,
+                qr_config: qrConfig,
+                qr_url: currentQrData.url,
+                short_url: $('#shareable-link').val()
+            },
+            success: function(response) {
+                if (response.success) {
+                    showToast(wasenderQrAdvanced.strings.qrSaved, 'success');
+                    $('#save-qr-name').val('');
+                    
+                    // Ricarica la lista QR salvati
+                    loadSavedQrs();
+                } else {
+                    showToast('Errore: ' + response.data, 'error');
+                }
+            },
+            error: function() {
+                showToast(wasenderQrAdvanced.strings.errorConnection, 'error');
+            },
+            complete: function() {
+                btn.removeClass('loading').html(originalText);
+            }
+        });
+    }
+
+    function loadSavedQr() {
+        const qrId = $(this).data('qr-id');
+        const qrData = savedQrList.find(qr => qr.id == qrId);
+        
+        if (!qrData) {
+            showToast(wasenderQrAdvanced.strings.qrNotFound, 'error');
+            return;
+        }
+
+        try {
+            // Carica configurazione QR
+            const qrConfig = qrData.qr_config ? JSON.parse(qrData.qr_config) : {};
+            
+            // Applica ai controlli di personalizzazione
+            if (qrConfig.color) $('#qr-color').val(qrConfig.color);
+            if (qrConfig.bgColor) $('#qr-bg-color').val(qrConfig.bgColor);
+            if (qrConfig.size) $('#qr-size').val(qrConfig.size);
+            
+            // Aggiorna display valori
+            updateColorValue.call($('#qr-color')[0]);
+            updateColorValue.call($('#qr-bg-color')[0]);
+            updateSizeValue.call($('#qr-size')[0]);
+            
+            // Carica URL nel campo condivisibile
+            if (qrData.short_url) {
+                $('#shareable-link').val(qrData.short_url);
+            } else if (qrData.qr_url) {
+                $('#shareable-link').val(qrData.qr_url);
+            }
+            
+            // Se c'è un URL, applica le personalizzazioni
+            if (qrData.qr_url) {
+                // Simula la presenza di un QR generato nel main generator
+                $('#generated-url').val(qrData.qr_url);
+                
+                // Applica le personalizzazioni
+                setTimeout(applyCustomizations, 100);
+            }
+            
+            showToast(wasenderQrAdvanced.strings.qrLoaded, 'success');
+            
+        } catch (error) {
+            console.error('Errore caricamento QR:', error);
+            showToast('Errore nel caricamento del QR Code', 'error');
+        }
+    }
+
+    function deleteSavedQr() {
+        const qrId = $(this).data('qr-id');
+        
+        if (!confirm(wasenderQrAdvanced.strings.confirmDelete)) {
+            return;
+        }
+
+        const btn = $(this);
+        const originalText = btn.html();
+        btn.addClass('loading').html('<span class="btn-icon">🗑️</span> Eliminando...');
+
+        $.ajax({
+            url: ajaxurl,
+            type: 'POST',
+            data: {
+                action: 'wasender_qr_advanced_delete_qr',
+                nonce: wasenderQrAdvanced.nonce,
+                qr_id: qrId
+            },
+            success: function(response) {
+                if (response.success) {
+                    showToast(wasenderQrAdvanced.strings.qrDeleted, 'success');
+                    
+                    // Rimuovi dalla lista e re-render
+                    savedQrList = savedQrList.filter(qr => qr.id != qrId);
+                    renderSavedQrList();
+                } else {
+                    showToast('Errore: ' + response.data, 'error');
+                }
+            },
+            error: function() {
+                showToast(wasenderQrAdvanced.strings.errorConnection, 'error');
+            },
+            complete: function() {
+                btn.removeClass('loading').html(originalText);
+            }
+        });
+    }
+
+    function copySavedQrLink() {
+        const qrUrl = $(this).data('qr-url');
+        
+        if (!qrUrl) {
+            showToast('Link non disponibile', 'error');
+            return;
+        }
+
+        copyToClipboard(qrUrl).then(function() {
+            showToast(wasenderQrAdvanced.strings.linkCopied, 'success');
+        }).catch(function() {
+            showToast('Errore nella copia del link', 'error');
+        });
+    }
+
+    function filterSavedQrs() {
+        const searchTerm = $('#qr-search').val().toLowerCase();
+        const filterType = $('#qr-filter').val();
+        
+        let filteredList = [...savedQrList];
+        
+        // Applica filtro di ricerca
+        if (searchTerm) {
+            filteredList = filteredList.filter(qr => 
+                qr.qr_name.toLowerCase().includes(searchTerm)
+            );
+        }
+        
+        // Applica filtro tipo
+        if (filterType) {
+            const now = new Date();
+            switch (filterType) {
+                case 'recent':
+                    filteredList.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+                    break;
+                case 'popular':
+                    filteredList.sort((a, b) => (b.clicks || 0) - (a.clicks || 0));
+                    break;
+                case 'custom':
+                    filteredList = filteredList.filter(qr => {
+                        try {
+                            const config = JSON.parse(qr.qr_config || '{}');
+                            return config.type === 'advanced';
+                        } catch {
+                            return false;
+                        }
+                    });
+                    break;
+            }
+        }
+        
+        // Aggiorna temporaneamente la lista e re-render
+        const originalList = savedQrList;
+        savedQrList = filteredList;
+        renderSavedQrList();
+        savedQrList = originalList;
+    }
+
+    // ===============================
+    // INTEGRAZIONE CON GENERATORE PRINCIPALE
+    // ===============================
+    
+    function checkMainQrIntegration() {
+        // Controlla se c'è già un QR generato nella tab principale
+        const mainQrUrl = $('#generated-url').val();
+        updateQrStatusIndicator(mainQrUrl);
+        
+        // Ascolta cambiamenti nel campo URL principale
+        $('#generated-url').on('change input', function() {
+            updateQrStatusIndicator($(this).val());
+        });
+    }
+
+    function updateQrStatusIndicator(url) {
+        const statusLight = $('#qr-status-light');
+        const statusText = $('#qr-status-text');
+        
+        if (url && !url.includes('Genera')) {
+            statusLight.addClass('active');
+            statusText.text('✅ QR Code disponibile dal generatore principale');
+            $('#shareable-link').val(url);
+        } else {
+            statusLight.removeClass('active');
+            statusText.text('⏳ In attesa di QR Code dal generatore principale...');
+        }
+    }
+
+    function handleMainQrGenerated(event, qrData) {
+        // Quando il generatore QR principale genera un QR,
+        // aggiorna il campo shareable link nella tab advanced
+        if (qrData && qrData.url) {
+            $('#shareable-link').val(qrData.url);
+            updateQrStatusIndicator(qrData.url);
+            
+            // Mostra notifica
+            showToast('🎉 QR Code ricevuto! Ora puoi personalizzarlo.', 'success');
+        }
+    }
+
+    // ===============================
+    // UTILITY FUNCTIONS
+    // ===============================
+    
+    function showToast(message, type = 'success') {
+        // Rimuovi toast esistenti
+        $('.qr-advanced-toast').remove();
+        
+        const toastClass = type === 'error' ? 'qr-advanced-toast error' : 
+                          type === 'warning' ? 'qr-advanced-toast warning' : 'qr-advanced-toast';
+        const toast = $(`<div class="${toastClass}">${escapeHtml(message)}</div>`);
+        
+        $('body').append(toast);
+        
+        // Mostra con animazione
+        setTimeout(() => toast.addClass('show'), 100);
+        
+        // Nascondi dopo 4 secondi
+        setTimeout(() => {
+            toast.removeClass('show');
+            setTimeout(() => toast.remove(), 400);
+        }, 4000);
+    }
+
+    function showLoading(selector, message = 'Caricamento...') {
+        $(selector).html(`
+            <div class="loading-placeholder">
+                <div class="loading-spinner">⏳</div>
+                ${message}
+            </div>
+        `);
+    }
+
+    function showError(message) {
+        console.error('QR Advanced Error:', message);
+        showToast(message, 'error');
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function copyToClipboard(text) {
+        return new Promise((resolve, reject) => {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(resolve).catch(reject);
+            } else {
+                // Fallback per browser più vecchi
+                const textArea = document.createElement('textarea');
+                textArea.value = text;
+                textArea.style.position = 'fixed';
+                textArea.style.opacity = '0';
+                document.body.appendChild(textArea);
+                textArea.select();
+                
+                try {
+                    const successful = document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    
+                    if (successful) {
+                        resolve();
+                    } else {
+                        reject(new Error('Copy command failed'));
+                    }
+                } catch (err) {
+                    document.body.removeChild(textArea);
+                    reject(err);
+                }
+            }
+        });
+    }
+
+    function debounce(func, wait) {
+        let timeout;
+        return function executedFunction(...args) {
+            const later = () => {
+                clearTimeout(timeout);
+                func(...args);
+            };
+            clearTimeout(timeout);
+            timeout = setTimeout(later, wait);
         };
-    });
+    }
+
+    function closeModal() {
+        $('.wasender-modal').hide();
+    }
+
+    function handleKeyboardShortcuts(e) {
+        // Ctrl+S per salvare QR
+        if (e.ctrlKey && e.key === 's') {
+            e.preventDefault();
+            if (currentQrData) {
+                $('#save-qr-name').focus();
+            }
+        }
+        
+        // Esc per chiudere modal
+        if (e.key === 'Escape') {
+            closeModal();
+        }
+    }
+
+    // ===============================
+    // ESPOSIZIONE API PUBBLICA
+    // ===============================
+    
+    // Esponi alcune funzioni per integrazione con altri script
+    window.wasenderQrAdvanced = {
+        loadQrFromMain: function(qrUrl) {
+            $('#shareable-link').val(qrUrl);
+            updateQrStatusIndicator(qrUrl);
+        },
+        
+        getCurrentQrData: function() {
+            return currentQrData;
+        },
+        
+        applyCustomizations: applyCustomizations,
+        
+        showToast: showToast,
+        
+        refreshSavedQrs: loadSavedQrs,
+        
+        version: wasenderQrAdvanced.version || '1.1.0'
+    };
 
 })(jQuery);

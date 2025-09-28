@@ -1,0 +1,440 @@
+/**
+ * WAsender QR Advanced - Plugin Styles
+ * Versione: 1.1.0 - Styles specifici per il plugin wasender-qr-advanced
+ * Compatibili con integrazione dashboard unificata
+ */
+
+/* ===============================
+   BASE STYLES & VARIABLES
+   =============================== */
+
+:root {
+    --qr-primary: #667eea;
+    --qr-primary-dark: #5a67d8;
+    --qr-secondary: #48bb78;
+    --qr-success: #38a169;
+    --qr-warning: #ed8936;
+    --qr-error: #e53e3e;
+    --qr-gray-50: #f7fafc;
+    --qr-gray-100: #edf2f7;
+    --qr-gray-200: #e2e8f0;
+    --qr-gray-300: #cbd5e0;
+    --qr-gray-500: #718096;
+    --qr-gray-700: #2d3748;
+    --qr-gray-900: #1a202c;
+}
+
+/* Reset per compatibilità */
+.wasender-qr-advanced * {
+    box-sizing: border-box;
+}
+
+/* ===============================
+   DASHBOARD TAB INTEGRATION
+   =============================== */
+
+.wasender-card#qr-advanced-tab-content {
+    background: linear-gradient(135deg, var(--qr-primary) 0%, #764ba2 100%);
+    color: white;
+    border-radius: 20px;
+    padding: 0;
+    overflow: hidden;
+    box-shadow: 0 20px 40px rgba(102, 126, 234, 0.3);
+}
+
+.card-header-wrapper {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    padding: 30px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.card-header-wrapper h3 {
+    margin: 0 0 10px 0;
+    font-size: 28px;
+    font-weight: 700;
+    color: white;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+}
+
+.qr-advanced-subtitle {
+    margin: 0;
+    opacity: 0.9;
+    font-size: 16px;
+    line-height: 1.5;
+}
+
+/* ===============================
+   SECTION LAYOUT
+   =============================== */
+
+.qr-advanced-section {
+    background: white;
+    margin: 0;
+    padding: 30px;
+    color: var(--qr-gray-700);
+    border-bottom: 1px solid var(--qr-gray-100);
+}
+
+.qr-advanced-section:last-child {
+    border-bottom: none;
+}
+
+.section-header {
+    margin-bottom: 25px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid var(--qr-primary);
+}
+
+.section-header h4 {
+    margin: 0 0 10px 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--qr-gray-900);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.section-description {
+    margin: 0;
+    color: var(--qr-gray-500);
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+/* ===============================
+   BUTTONS
+   =============================== */
+
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border: none;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+.btn-primary {
+    background: linear-gradient(135deg, var(--qr-primary) 0%, #764ba2 100%);
+    color: white;
+}
+
+.btn-secondary {
+    background: var(--qr-gray-50);
+    color: var(--qr-gray-700);
+    border: 2px solid var(--qr-gray-200);
+}
+
+.btn-success {
+    background: linear-gradient(135deg, var(--qr-secondary) 0%, var(--qr-success) 100%);
+    color: white;
+}
+
+.btn-icon {
+    font-size: 16px;
+}
+
+/* ===============================
+   INPUT CONTROLS
+   =============================== */
+
+.input-group {
+    display: flex;
+    gap: 10px;
+    align-items: stretch;
+}
+
+.input-group input[type="text"] {
+    flex: 1;
+    padding: 12px 16px;
+    border: 2px solid var(--qr-gray-200);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    background: var(--qr-gray-50);
+    color: var(--qr-gray-700);
+    transition: all 0.3s ease;
+}
+
+.input-group input[type="text"]:focus {
+    outline: none;
+    border-color: var(--qr-primary);
+    background: white;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.input-group input[readonly] {
+    cursor: default;
+    background: var(--qr-gray-100);
+    color: var(--qr-gray-500);
+}
+
+/* ===============================
+   QR PREVIEW
+   =============================== */
+
+.qrcode-wrapper {
+    background: rgba(255, 255, 255, 0.95);
+    border-radius: 15px;
+    padding: 30px;
+    text-align: center;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(10px);
+    min-height: 200px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 25px 0;
+}
+
+.qr-placeholder {
+    text-align: center;
+    color: var(--qr-gray-500);
+}
+
+.placeholder-icon {
+    font-size: 48px;
+    margin-bottom: 15px;
+    opacity: 0.5;
+}
+
+.placeholder-text {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 8px;
+}
+
+.placeholder-hint {
+    font-size: 14px;
+    opacity: 0.7;
+}
+
+/* ===============================
+   CUSTOMIZATION CONTROLS
+   =============================== */
+
+.customization-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 20px;
+    margin: 25px 0;
+}
+
+.customization-group {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.control-label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: 600;
+    color: var(--qr-gray-700);
+    font-size: 14px;
+}
+
+.color-input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--qr-gray-50);
+    padding: 12px;
+    border-radius: 10px;
+    border: 2px solid var(--qr-gray-200);
+}
+
+.color-input-wrapper input[type="color"] {
+    width: 40px;
+    height: 40px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: none;
+}
+
+.color-value {
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 14px;
+    color: var(--qr-gray-500);
+    font-weight: 600;
+}
+
+.size-input-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--qr-gray-50);
+    padding: 12px;
+    border-radius: 10px;
+    border: 2px solid var(--qr-gray-200);
+}
+
+.size-input-wrapper input[type="range"] {
+    flex: 1;
+    accent-color: var(--qr-primary);
+}
+
+.size-value {
+    font-family: 'Monaco', 'Menlo', monospace;
+    font-size: 14px;
+    color: var(--qr-gray-500);
+    font-weight: 600;
+    min-width: 60px;
+}
+
+/* ===============================
+   SAVED QR LIBRARY
+   =============================== */
+
+.saved-qrs-container {
+    background: var(--qr-gray-50);
+    border-radius: 15px;
+    padding: 25px;
+    border: 2px solid var(--qr-gray-200);
+}
+
+.saved-qrs-list {
+    display: grid;
+    gap: 15px;
+}
+
+.saved-qr-item {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    transition: all 0.3s ease;
+    border: 2px solid transparent;
+}
+
+.saved-qr-item:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+    border-color: var(--qr-primary);
+}
+
+.qr-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 15px;
+}
+
+.qr-item-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--qr-gray-900);
+    margin: 0;
+}
+
+.qr-item-date {
+    font-size: 12px;
+    color: var(--qr-gray-500);
+    font-style: italic;
+}
+
+.qr-item-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 15px;
+}
+
+.qr-item-actions .btn {
+    font-size: 12px;
+    padding: 8px 12px;
+}
+
+/* ===============================
+   LOADING & NOTIFICATIONS
+   =============================== */
+
+.loading-placeholder {
+    text-align: center;
+    padding: 40px;
+    color: var(--qr-gray-500);
+    font-style: italic;
+}
+
+.qr-advanced-toast {
+    position: fixed;
+    bottom: 30px;
+    right: 30px;
+    background: linear-gradient(135deg, var(--qr-secondary) 0%, var(--qr-success) 100%);
+    color: white;
+    padding: 15px 25px;
+    border-radius: 12px;
+    box-shadow: 0 8px 25px rgba(72, 187, 120, 0.3);
+    z-index: 10000;
+    opacity: 0;
+    transform: translateY(100px);
+    transition: all 0.4s ease;
+    font-weight: 600;
+}
+
+.qr-advanced-toast.show {
+    opacity: 1;
+    transform: translateY(0);
+}
+
+.qr-advanced-toast.error {
+    background: linear-gradient(135deg, var(--qr-error) 0%, #c53030 100%);
+}
+
+/* ===============================
+   RESPONSIVE DESIGN
+   =============================== */
+
+@media (max-width: 768px) {
+    .input-group {
+        flex-direction: column;
+    }
+    
+    .customization-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .qr-item-header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+    
+    .qrcode-wrapper {
+        padding: 20px;
+        min-height: 150px;
+    }
+}
+
+@media (max-width: 480px) {
+    .qr-advanced-section {
+        padding: 20px;
+    }
+    
+    .card-header-wrapper {
+        padding: 20px;
+    }
+    
+    .card-header-wrapper h3 {
+        font-size: 22px;
+    }
+    
+    .btn {
+        padding: 10px 16px;
+        font-size: 13px;
+    }
+}
